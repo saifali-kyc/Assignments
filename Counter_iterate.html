@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calm Loop Focus Timer</title>
+    <style>
+        :root {
+            --bg-color: #f0f4f8;
+            --card-bg: #ffffff;
+            --primary-blue: #3b82f6;
+            --hover-blue: #2563eb;
+            --text-dark: #1e293b;
+            --text-muted: #64748b;
+            --break-color: #10b981;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            transition: background-color 0.5s ease;
+        }
+
+        .timer-container {
+            background: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 24px;
+            box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.1), 0 8px 10px -6px rgba(59, 130, 246, 0.1);
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        #status-label {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--primary-blue);
+            margin-bottom: 0.5rem;
+            transition: color 0.3s ease;
+        }
+
+        #loop-tracker {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 1.5rem;
+            font-weight: 500;
+        }
+
+        /* Large Display */
+        .timer-display {
+            font-size: 5.5rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-dark);
+            margin: 1rem 0 2rem 0;
+            line-height: 1;
+        }
+
+        /* Input Controls */
+        .inputs-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            transition: opacity 0.3s, max-height 0.3s;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            text-align: left;
+        }
+
+        .input-group label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+            font-weight: 500;
+        }
+
+        .input-group input {
+            padding: 0.75rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 1rem;
+            color: var(--text-dark);
+            outline: none;
+            transition: border-color 0.2s;
+            text-align: center;
+        }
+
+        .input-group input:focus {
+            border-color: var(--primary-blue);
+        }
+
+        /* Big Action Buttons */
+        .button-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 16px;
+            padding: 1.25rem;
+            font-size: 1.25rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            width: 100%;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-blue);
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.2);
+        }
+
+        .btn-primary:hover {
+            background-color: var(--hover-blue);
+        }
+
+        .btn-secondary {
+            background-color: #e2e8f0;
+            color: var(--text-dark);
+        }
+
+        .btn-secondary:hover {
+            background-color: #cbd5e1;
+        }
+
+        /* Mode Specific Styling Changes */
+        body.break-mode {
+            background-color: #e6f4ea;
+        }
+        body.break-mode #status-label {
+            color: var(--break-color);
+        }
+        body.break-mode .btn-primary {
+            background-color: var(--break-color);
+        }
+        body.break-mode .btn-primary:hover {
+            background-color: #059669;
+        }
+
+        /* Clean Layout Class for Completed State */
+        .clean-layout .inputs-grid,
+        .clean-layout #loop-tracker,
+        .clean-layout #start-pause-btn {
+            display: none !important;
+        }
+        .clean-layout #status-label {
+            margin-top: 1rem;
+            margin-bottom: 1.5rem;
+            font-size: 1.5rem;
+        }
+        .clean-layout .timer-display {
+            margin: 2rem 0;
+            color: var(--primary-blue);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="timer-container" id="timer-container">
+        <h1 id="main-heading">Focus Loop</h1>
+        <div id="status-label">Ready to Focus</div>
+        <div id="loop-tracker">Interval: 25 min work / 5 min break</div>
+        
+        <div class="timer-display" id="time-display">25:00</div>
+
+        <div class="inputs-grid">
+            <div class="input-group">
+                <label for="work-duration">Total Work (Min)</label>
+                <input type="number" id="work-duration" value="25" min="1" max="480">
+            </div>
+            <div class="input-group">
+                <label for="break-duration">Break Loop (Min)</label>
+                <input type="number" id="break-duration" value="5" min="1" max="60">
+            </div>
+        </div>
+
+        <div class="button-stack">
+            <button class="btn btn-primary" id="start-pause-btn">Start</button>
+            <button class="btn btn-secondary" id="reset-btn">Reset</button>
+        </div>
+    </div>
+
+    <script>
+        let timerInterval = null;
+        let isRunning = false;
+        let currentMode = 'work'; // 'work' or 'break'
+        
+        let totalWorkSeconds = 25 * 60;
+        let breakDurationSeconds = 5 * 60;
+        
+        let workSecondsRemaining = 25 * 60;
+        let currentBreakSecondsLeft = 0;
+        let isFreshSession = true;
+
+        // Tracks how many seconds of continuous work have elapsed in the current stretch
+        let continuousWorkElapsed = 0; 
+
+        const container = document.getElementById('timer-container');
+        const heading = document.getElementById('main-heading');
+        const display = document.getElementById('time-display');
+        const startPauseBtn = document.getElementById('start-pause-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const workInput = document.getElementById('work-duration');
+        const breakInput = document.getElementById('break-duration');
+        const statusLabel = document.getElementById('status-label');
+        const loopTracker = document.getElementById('loop-tracker');
+        const body = document.body;
+
+        // Native Audio Synthesizer Alert
+        function playChime() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                [523.25, 659.25, 783.99].forEach((freq, index) => {
+                    setTimeout(() => {
+                        let osc = audioCtx.createOscillator();
+                        let gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start();
+                        osc.stop(audioCtx.currentTime + 0.4);
+                    }, index * 120);
+                });
+            } catch (e) {
+                console.error("Audio failed to initialize:", e);
+            }
+        }
+
+        function updateDisplay(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            display.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function syncInputs() {
+            if (isFreshSession) {
+                totalWorkSeconds = (parseInt(workInput.value, 10) || 25) * 60;
+                breakDurationSeconds = (parseInt(breakInput.value, 10) || 5) * 60;
+                workSecondsRemaining = totalWorkSeconds;
+                continuousWorkElapsed = 0;
+                updateDisplay(workSecondsRemaining);
+                loopTracker.textContent = `Interval: ${workInput.value} min work / ${breakInput.value} min break`;
+            }
+        }
+
+        function tick() {
+            if (currentMode === 'work') {
+                if (workSecondsRemaining > 0) {
+                    workSecondsRemaining--;
+                    continuousWorkElapsed++;
+                    updateDisplay(workSecondsRemaining);
+                    
+                    // If total work hits absolute zero, wrap up the macro session
+                    if (workSecondsRemaining === 0) {
+                        endSessionComplete();
+                    } 
+                    // Otherwise, trigger the break if the current stretch matches the break duration
+                    else if (continuousWorkElapsed >= breakDurationSeconds) {
+                        initiateBreak();
+                    }
+                }
+            } else if (currentMode === 'break') {
+                if (currentBreakSecondsLeft > 0) {
+                    currentBreakSecondsLeft--;
+                    updateDisplay(currentBreakSecondsLeft);
+                } else {
+                    returnToWork();
+                }
+            }
+        }
+
+        function initiateBreak() {
+            playChime();
+            currentMode = 'break';
+            body.classList.add('break-mode');
+            heading.textContent = "Break Session"; 
+            statusLabel.textContent = "Autonomous Break Active";
+            currentBreakSecondsLeft = breakDurationSeconds;
+            updateDisplay(currentBreakSecondsLeft);
+        }
+
+        function returnToWork() {
+            playChime();
+            currentMode = 'work';
+            continuousWorkElapsed = 0; 
+            body.classList.remove('break-mode');
+            heading.textContent = "Focus Loop"; 
+            statusLabel.textContent = "Focus Session Resumed";
+            updateDisplay(workSecondsRemaining);
+        }
+
+        function endSessionComplete() {
+            playChime();
+            clearInterval(timerInterval);
+            isRunning = false;
+            
+            // Apply the clean layout state
+            container.classList.add('clean-layout');
+            
+            display.textContent = "00:00";
+            heading.textContent = "Session Complete";
+            statusLabel.textContent = "Excellent Work! 🎉";
+            body.classList.remove('break-mode');
+            
+            resetBtn.textContent = "Start New Session";
+        }
+
+        function startTimer() {
+            if (isFreshSession) {
+                totalWorkSeconds = (parseInt(workInput.value, 10) || 25) * 60;
+                breakDurationSeconds = (parseInt(breakInput.value, 10) || 5) * 60;
+                workSecondsRemaining = totalWorkSeconds;
+                continuousWorkElapsed = 0;
+                isFreshSession = false;
+            }
+
+            isRunning = true;
+            startPauseBtn.textContent = 'Pause';
+            workInput.disabled = true;
+            breakInput.disabled = true;
+            
+            if (currentMode === 'work') {
+                heading.textContent = "Focus Loop";
+                statusLabel.textContent = "Focus Session Active";
+            } else {
+                heading.textContent = "Break Session";
+                statusLabel.textContent = "Autonomous Break Active";
+            }
+
+            timerInterval = setInterval(tick, 1000);
+        }
+
+        function pauseTimer() {
+            isRunning = false;
+            startPauseBtn.textContent = 'Resume';
+            statusLabel.textContent = "Paused";
+            clearInterval(timerInterval);
+        }
+
+        startPauseBtn.addEventListener('click', () => {
+            if (isRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            clearInterval(timerInterval);
+            isRunning = false;
+            currentMode = 'work';
+            isFreshSession = true;
+            continuousWorkElapsed = 0;
+            
+            // Remove clean layout and reset visuals
+            container.classList.remove('clean-layout');
+            body.classList.remove('break-mode');
+            
+            startPauseBtn.textContent = 'Start';
+            resetBtn.textContent = 'Reset';
+            heading.textContent = "Focus Loop";
+            statusLabel.textContent = "Ready to Focus";
+            
+            workInput.disabled = false;
+            breakInput.disabled = false;
+            
+            syncInputs();
+        });
+
+        workInput.addEventListener('input', syncInputs);
+        breakInput.addEventListener('input', syncInputs);
+
+        // Init
+        syncInputs();
+    </script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus Timer</title>
+    <style>
+        :root {
+            --bg-focus: #fcf8f7;
+            --bg-break: #f4f9f4;
+            --primary-focus: #e74c3c;
+            --primary-break: #2ecc71;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: var(--bg-focus);
+            color: var(--text-main);
+            transition: background-color 0.5s ease;
+        }
+
+        body.break-mode {
+            background-color: var(--bg-break);
+        }
+
+        .timer-container {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.05);
+            text-align: center;
+            width: 100%;
+            max-width: 360px;
+        }
+
+        .mode-indicator {
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 10px;
+            color: var(--primary-focus);
+            transition: color 0.5s ease;
+        }
+
+        body.break-mode .mode-indicator {
+            color: var(--primary-break);
+        }
+
+        .time-display {
+            font-size: 72px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            margin: 10px 0 30px 0;
+            letter-spacing: -1px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        button {
+            padding: 14px 28px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .btn-start {
+            background-color: var(--primary-focus);
+            color: white;
+            flex-grow: 2;
+        }
+
+        body.break-mode .btn-start {
+            background-color: var(--primary-break);
+        }
+
+        .btn-start:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        .btn-reset {
+            background-color: #f1f5f9;
+            color: var(--text-muted);
+            flex-grow: 1;
+        }
+
+        .btn-reset:hover {
+            background-color: #e2e8f0;
+            color: var(--text-main);
+        }
+
+        .session-info {
+            margin-top: 25px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+<div class="timer-container">
+    <div class="mode-indicator" id="modeLabel">Focus Session</div>
+    <div class="time-display" id="timerDisplay">25:00</div>
+    
+    <div class="controls">
+        <button class="btn-start" id="startBtn">Start</button>
+        <button class="btn-reset" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="session-info" id="sessionInfo">Next: 5-minute break</div>
+</div>
+
+<script>
+    // Constants for durations (in seconds)
+    const FOCUS_TIME = 25 * 60;
+    const BREAK_TIME = 5 * 60;
+
+    let timeLeft = FOCUS_TIME;
+    let timerId = null;
+    let isFocusMode = true;
+
+    // DOM Elements
+    const body = document.body;
+    const modeLabel = document.getElementById('modeLabel');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const sessionInfo = document.getElementById('sessionInfo');
+
+    // Web Audio API Synth Notification (No external files required)
+    function playNotificationSound() {
+        try {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            // First chime tone
+            const osc1 = audioCtx.createOscillator();
+            const gain1 = audioCtx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
+            gain1.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain1.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+            osc1.connect(gain1);
+            gain1.connect(audioCtx.destination);
+            osc1.start();
+            osc1.stop(audioCtx.currentTime + 0.4);
+
+            // Second chime tone delayed slightly
+            setTimeout(() => {
+                const osc2 = audioCtx.createOscillator();
+                const gain2 = audioCtx.createGain();
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(880, audioCtx.currentTime); // A5
+                gain2.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain2.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.6);
+                osc2.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                osc2.start();
+                osc2.stop(audioCtx.currentTime + 0.6);
+            }, 150);
+
+        } catch (e) {
+            console.log("Audio play blocked or unsupported:", e);
+        }
+    }
+
+    function updateDisplay() {
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        
+        timerDisplay.textContent = formattedTime;
+        // Also update browser tab title
+        document.title = `(${formattedTime}) Focus Timer`;
+    }
+
+    function switchMode() {
+        isFocusMode = !isFocusMode;
+        timeLeft = isFocusMode ? FOCUS_TIME : BREAK_TIME;
+
+        if (isFocusMode) {
+            body.classList.remove('break-mode');
+            modeLabel.textContent = "Focus Session";
+            sessionInfo.textContent = "Next: 5-minute break";
+        } else {
+            body.classList.add('break-mode');
+            modeLabel.textContent = "Break Time";
+            sessionInfo.textContent = "Next: 25-minute focus";
+        }
+        
+        updateDisplay();
+    }
+
+    function startTimer() {
+        if (timerId !== null) {
+            // Pause functionality
+            clearInterval(timerId);
+            timerId = null;
+            startBtn.textContent = "Start";
+            return;
+        }
+
+        startBtn.textContent = "Pause";
+        
+        timerId = setInterval(() => {
+            timeLeft--;
+            updateDisplay();
+
+            if (timeLeft <= 0) {
+                clearInterval(timerId);
+                timerId = null;
+                startBtn.textContent = "Start";
+                playNotificationSound();
+                switchMode();
+            }
+        }, 1000);
+    }
+
+    function resetTimer() {
+        clearInterval(timerId);
+        timerId = null;
+        isFocusMode = true;
+        timeLeft = FOCUS_TIME;
+        
+        body.classList.remove('break-mode');
+        modeLabel.textContent = "Focus Session";
+        startBtn.textContent = "Start";
+        sessionInfo.textContent = "Next: 5-minute break";
+        
+        updateDisplay();
+    }
+
+    // Event Listeners
+    startBtn.addEventListener('click', startTimer);
+    resetBtn.addEventListener('click', resetTimer);
+
+    // Run on initial load
+    updateDisplay();
+</script>
+
+</body>
+</html>

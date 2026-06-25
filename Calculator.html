@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clean Tip Calculator</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --primary: #2ecc71;
+            --primary-hover: #27ae60;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --border: #e2e8f0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .calculator-card {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        h2 {
+            margin-top: 0;
+            margin-bottom: 24px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .prefix, .suffix {
+            position: absolute;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .prefix { left: 14px; }
+        .suffix { right: 14px; }
+
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 16px;
+            color: var(--text-main);
+            background-color: #fafafa;
+            box-sizing: border-box;
+            transition: all 0.2s ease;
+        }
+
+        /* Adjust padding if input has prefix or suffix */
+        .has-prefix input { padding-left: 30px; }
+        .has-suffix input { padding-right: 35px; }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background-color: #fff;
+            box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.15);
+        }
+
+        .results-container {
+            background-color: #f8fafc;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 24px;
+            border: 1px solid var(--border);
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .result-row:last-child {
+            margin-bottom: 0;
+            padding-top: 12px;
+            border-top: 2px dashed var(--border);
+        }
+
+        .result-label {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .result-label .subtext {
+            display: block;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .result-value {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .result-row.highlight .result-label {
+            color: var(--text-main);
+            font-weight: 700;
+        }
+
+        .result-row.highlight .result-value {
+            font-size: 24px;
+            color: var(--primary);
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+
+<div class="calculator-card">
+    <h2>Tip Calculator</h2>
+    
+    <div class="input-group">
+        <label for="bill">Bill Total</label>
+        <div class="input-wrapper has-prefix">
+            <span class="prefix">$</span>
+            <input type="number" id="bill" placeholder="0.00" step="0.01" min="0">
+        </div>
+    </div>
+
+    <div class="input-group">
+        <label for="tipPercentage">Tip Percentage</label>
+        <div class="input-wrapper has-suffix">
+            <input type="number" id="tipPercentage" value="15" min="0">
+            <span class="suffix">%</span>
+        </div>
+    </div>
+
+    <div class="input-group">
+        <label for="people">Number of People</label>
+        <div class="input-wrapper">
+            <input type="number" id="people" value="1" min="1" step="1">
+        </div>
+    </div>
+
+    <div class="results-container">
+        <div class="result-row">
+            <span class="result-label">Tip Amount</span>
+            <span class="result-value" id="tipAmountDisplay">$0.00</span>
+        </div>
+        <div class="result-row">
+            <span class="result-label">Total Bill (with tip)</span>
+            <span class="result-value" id="totalBillDisplay">$0.00</span>
+        </div>
+        <div class="result-row highlight">
+            <span class="result-label">
+                Each Person Pays
+                <span class="subtext" id="perPersonSubtext">split 1 way</span>
+            </span>
+            <span class="result-value" id="perPersonDisplay">$0.00</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Get UI elements
+    const billInput = document.getElementById('bill');
+    const tipInput = document.getElementById('tipPercentage');
+    const peopleInput = document.getElementById('people');
+
+    const tipAmountDisplay = document.getElementById('tipAmountDisplay');
+    const totalBillDisplay = document.getElementById('totalBillDisplay');
+    const perPersonDisplay = document.getElementById('perPersonDisplay');
+    const perPersonSubtext = document.getElementById('perPersonSubtext');
+
+    // Calculation logic
+    function calculateTip() {
+        const bill = parseFloat(billInput.value) || 0;
+        const tipPercent = parseFloat(tipInput.value) || 0;
+        let people = parseInt(peopleInput.value) || 1;
+
+        // Ensure we don't divide by zero or negative numbers
+        if (people < 1) people = 1;
+
+        // Math operations
+        const tipAmount = bill * (tipPercent / 100);
+        const grandTotal = bill + tipAmount;
+        const sharePerPerson = grandTotal / people;
+
+        // Update the UI
+        tipAmountDisplay.innerText = `$${tipAmount.toFixed(2)}`;
+        totalBillDisplay.innerText = `$${grandTotal.toFixed(2)}`;
+        perPersonDisplay.innerText = `$${sharePerPerson.toFixed(2)}`;
+        perPersonSubtext.innerText = `split ${people} ${people === 1 ? 'way' : 'ways'}`;
+    }
+
+    // Attach event listeners for real-time calculation as the user types
+    billInput.addEventListener('input', calculateTip);
+    tipInput.addEventListener('input', calculateTip);
+    peopleInput.addEventListener('input', calculateTip);
+</script>
+
+</body>
+</html>
